@@ -111,6 +111,7 @@ document.getElementById('import').onclick=()=>document.getElementById('file').cl
 document.getElementById('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{let original=file.name.toLowerCase().endsWith('.xlsx')?readExportedXlsx(await file.arrayBuffer()):JSON.parse(await file.text());let data=migrate(original);if(!Array.isArray(data.characters)||!data.cycles)throw Error('format');if(!confirm(tr('confirmImport')))return;st=data;st.selected=keyFor();st.page='overview';render()}catch(err){console.warn(err);alert(tr('importBad'))}};
 // Preserve all past weeks and select current week on load.
 st.selected=keyFor();ensure(st.selected);render();
+  window.Aion2Bridge
 </script>
 <script>
 (function initAion2TrackerBridge() {
@@ -130,11 +131,12 @@ st.selected=keyFor();ensure(st.selected);render();
     const wsEl = document.getElementById("a2-ws");
     const enEl = document.getElementById("a2-en");
     if (wsEl) {
-      if (!ok) wsEl.innerHTML = "🔴 Python 未連線";
-      else wsEl.innerHTML = lastCharName ? `🟢 <b style="color:#fbbf24">${lastCharName}</b>` : "🟢 Python 已連線";
+      wsEl.textContent = !ok
+        ? "🔴 本機同步未連線"
+        : (lastCharName ? `🟢 ${lastCharName}` : "🟢 本機同步已連線");
     }
     if (enEl && en) {
-      enEl.innerHTML = `⚡ 能量：<b>${en.base}</b>(+${en.bonus})/${en.max} <span style="color:#38bdf8">(總計 ${en.total})</span>`;
+      enEl.textContent = `⚡ 能量：${en.base}(+${en.bonus})/${en.max} (總計 ${en.total})`;
     }
   }
 
