@@ -1,772 +1,87 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AION 2 收益計算機</title>
-  <style>
-    :root {
-      --bg: #141619;
-      --panel: #1d2026;
-      --panel-2: #252932;
-      --border: #323744;
-      --text: #eef1f6;
-      --muted: #9aa3b2;
-      --accent: #4f8cff;
-      --accent-2: #22c55e;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --unbound: #38bdf8;
-      --bound: #a78bfa;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(20, 22, 25, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-    }
-    .header-top {
-      max-width: 1200px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand { font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
-    .cycle-badge {
-      font-size: 0.8rem;
-      color: var(--muted);
-      background: var(--panel-2);
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-    }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    nav {
-      max-width: 1200px;
-      margin: 10px auto 0;
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-    button, select, input {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.9rem;
-    }
-    button { cursor: pointer; transition: 0.15s ease; }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    button.success { background: #15803d; border-color: #22c55e; color: #fff; }
-    button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
-    button.tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    main { max-width: 1200px; margin: 18px auto; padding: 0 16px 48px; }
-    .page { display: none; }
-    .page.active { display: block; }
-    .grid { display: grid; gap: 14px; }
-    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-    .card h3 { margin: 0 0 10px; font-size: 1rem; }
-    .kpi-label { font-size: 0.82rem; color: var(--muted); }
-    .kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
-    .unbound { color: var(--unbound); }
-    .bound { color: var(--bound); }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
-    th { color: var(--muted); font-weight: 600; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-    }
-    .lock { color: var(--danger); font-weight: 600; }
-    .ok { color: var(--accent-2); font-weight: 600; }
-    .progress {
-      height: 8px;
-      background: var(--panel-2);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 6px;
-    }
-    .progress > div { height: 100%; background: var(--accent); }
-    .chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-    @media (max-width: 640px) {
-      .kpi-value { font-size: 1.25rem; }
-      th, td { font-size: 0.8rem; padding: 6px 4px; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="header-top">
-      <div class="brand">
-        <span id="t_title">AION 2 收益計算機</span>
-        <span class="cycle-badge" id="cycleInfo"></span>
-      </div>
-      <div class="toolbar">
-        <select id="langSelect" aria-label="Language">
-          <option value="zh-Hant">🇹🇼 繁體中文</option>
-          <option value="zh-Hans">🇨🇳 简体中文</option>
-          <option value="en">🌐 English</option>
-        </select>
-        <button id="btnExport" type="button"></button>
-        <button id="btnImport" type="button"></button>
-        <input type="file" id="importFile" accept="application/json" style="display:none" />
-      </div>
-    </div>
-    <nav>
-      <button class="tab active" data-page="overview" id="nav_overview"></button>
-      <button class="tab" data-page="characters" id="nav_characters"></button>
-      <button class="tab" data-page="sanctuary" id="nav_sanctuary"></button>
-      <button class="tab" data-page="expedition" id="nav_expedition"></button>
-      <button class="tab" data-page="transcendence" id="nav_transcendence"></button>
-    </nav>
-  </header>
-
-  <main>
-    <section id="page-overview" class="page active"></section>
-    <section id="page-characters" class="page"></section>
-    <section id="page-sanctuary" class="page"></section>
-    <section id="page-expedition" class="page"></section>
-    <section id="page-transcendence" class="page"></section>
-  </main>
-
-  <script>
-    const STORAGE_KEY = 'aion2_calc_v1';
-    const CLASSES = ['守護星','劍星','殺星','拳星','精靈星','魔道星','弓星','護法星','治癒星'];
-
-    // 內建預設基納、K 值與能量消耗（不對一般用戶顯示設定頁）
-    const DEFAULTS = {
-      expQuota: 63,
-      transQuota: 15,
-      sanctuary: {
-        S1: { diffs: { none: { k: 80, bound: 150000, unbound: 0, energy: 10 } } },
-        S2: { diffs: { none: { k: 180, bound: 280000, unbound: 0, energy: 15 } } },
-        S3: { diffs: { easy: { k: 300, bound: 0, unbound: 220000, energy: 20 }, normal: { k: 450, bound: 0, unbound: 360000, energy: 25 }, hard: { k: 650, bound: 0, unbound: 540000, energy: 30 } } },
-        S4: { diffs: { easy: { k: 700, bound: 0, unbound: 480000, energy: 30 }, normal: { k: 950, bound: 0, unbound: 750000, energy: 35 }, hard: { k: 1150, bound: 0, unbound: 1100000, energy: 40 } } }
-      },
-      expedition: {
-        1: { k: 80, normal: { bound: 50000, unbound: 0, energy: 8 }, hard: { bound: 80000, unbound: 0, energy: 12 } },
-        2: { k: 100, normal: { bound: 75000, unbound: 0, energy: 10 }, hard: { bound: 110000, unbound: 0, energy: 14 } },
-        3: { k: 120, normal: { bound: 100000, unbound: 0, energy: 12 }, hard: { bound: 150000, unbound: 0, energy: 16 } },
-        4: { k: 200, normal: { bound: 140000, unbound: 0, energy: 15 }, hard: { bound: 210000, unbound: 0, energy: 20 } },
-        5: { k: 280, normal: { bound: 190000, unbound: 0, energy: 18 }, hard: { bound: 280000, unbound: 0, energy: 24 } },
-        6: { k: 400, normal: { bound: 160000, unbound: 160000, energy: 22 }, hard: { bound: 240000, unbound: 240000, energy: 28 } },
-        7: { k: 800, normal: { bound: 0, unbound: 520000, energy: 30 }, hard: { bound: 0, unbound: 780000, energy: 38 } }
-      },
-      transcendence: {
-        '6-1': { k: 400, bound: 120000, unbound: 220000, energy: 20 },
-        '6-2': { k: 500, bound: 160000, unbound: 300000, energy: 24 },
-        '6-3': { k: 600, bound: 210000, unbound: 400000, energy: 28 },
-        '7-1': { k: 800, bound: 260000, unbound: 520000, energy: 32 },
-        '7-2': { k: 1000, bound: 330000, unbound: 680000, energy: 36 },
-        '7-3': { k: 1200, bound: 420000, unbound: 880000, energy: 42 }
-      }
-    };
-
-    const I18N = {
-      'zh-Hant': {
-        title: 'AION 2 收益計算機',
-        export: '匯出備份', import: '匯入備份',
-        overview: '📊 總覽', characters: '👥 角色管理', sanctuary: '✨ 聖域', expedition: '🛡️ 遠征', transcendence: '⚔️ 超越',
-        unbound: '非綁定基納', bound: '綁定基納', total: '總基納', energy: '能量消耗',
-        history: '🗓️ 每週歷史紀錄', ranking: '📈 角色收益排行', recommend: '🔍 最佳副本推薦',
-        undo: '撤銷上一筆', delete: '刪除', addBatch: '新增批次紀錄', runs: '場次', time: '時間', char: '角色', dungeon: '副本'
-      },
-      'zh-Hans': {
-        title: 'AION 2 收益计算器',
-        export: '导出备份', import: '导入备份',
-        overview: '📊 总览', characters: '👥 角色管理', sanctuary: '✨ 圣域', expedition: '🛡️ 远征', transcendence: '⚔️ 超越',
-        unbound: '非绑定基纳', bound: '绑定基纳', total: '总基纳', energy: '能量消耗',
-        history: '🗓️ 每周历史记录', ranking: '📈 角色收益排行', recommend: '🔍 最佳副本推荐',
-        undo: '撤销上一笔', delete: '删除', addBatch: '新增批次记录', runs: '场次', time: '时间', char: '角色', dungeon: '副本'
-      },
-      'en': {
-        title: 'AION 2 Kinah Calculator',
-        export: 'Export', import: 'Import',
-        overview: '📊 Overview', characters: '👥 Characters', sanctuary: '✨ Sanctuary', expedition: '🛡️ Expedition', transcendence: '⚔️ Transcendence',
-        unbound: 'Unbound Kinah', bound: 'Bound Kinah', total: 'Total Kinah', energy: 'Energy Used',
-        history: '🗓️ Weekly History', ranking: '📈 Character Ranking', recommend: '🔍 Best Recommendations',
-        undo: 'Undo Last', delete: 'Delete', addBatch: 'Add Batch', runs: 'Runs', time: 'Time', char: 'Character', dungeon: 'Dungeon'
-      }
-    };
-
-    // 計算每週三 05:00 (UTC+8) 週期 Key
-    function getCycleKey(date = new Date()) {
-      const tw = new Date(date.getTime() + (8 * 60 + date.getTimezoneOffset()) * 60000);
-      const shifted = new Date(tw.getTime() - 5 * 3600000);
-      const day = shifted.getUTCDay(); // 0=Sun, 3=Wed
-      const diffToWed = (day + 7 - 3) % 7;
-      const wed = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() - diffToWed));
-      return wed.toISOString().slice(0, 10);
-    }
-
-    function createInitialState() {
-      const cycle = getCycleKey();
-      return {
-        version: 1,
-        lang: 'zh-Hant',
-        activePage: 'overview',
-        selectedCycle: cycle,
-        characters: [
-          { id: 'c1', name: '範例護法', clazz: '護法星', k: 850 }
-        ],
-        cycles: {
-          [cycle]: {
-            sanctuary: {
-              c1: {
-                S1: { done: false, diff: 'none', tickets: 0 },
-                S2: { done: false, diff: 'none', tickets: 0 },
-                S3: { done: false, diff: 'easy', tickets: 0 },
-                S4: { done: false, diff: 'easy', tickets: 0 }
-              }
-            },
-            expeditionLogs: [],
-            transcendenceLogs: []
-          }
-        }
-      };
-    }
-
-    let state = loadState();
-
-    function ensureCycle(cycleKey) {
-      if (!state.cycles[cycleKey]) {
-        state.cycles[cycleKey] = { sanctuary: {}, expeditionLogs: [], transcendenceLogs: [] };
-      }
-      const cyc = state.cycles[cycleKey];
-      state.characters.forEach(c => {
-        if (!cyc.sanctuary[c.id]) {
-          cyc.sanctuary[c.id] = {
-            S1: { done: false, diff: 'none', tickets: 0 },
-            S2: { done: false, diff: 'none', tickets: 0 },
-            S3: { done: false, diff: 'easy', tickets: 0 },
-            S4: { done: false, diff: 'easy', tickets: 0 }
-          };
-        }
-      });
-      return cyc;
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createInitialState();
-        const parsed = JSON.parse(raw);
-        const base = createInitialState();
-        const merged = { ...base, ...parsed, cycles: parsed.cycles || {} };
-        const nowCycle = getCycleKey();
-        if (!merged.cycles[nowCycle]) ensureCycle.call(null, nowCycle);
-        merged.selectedCycle = merged.cycles[merged.selectedCycle] ? merged.selectedCycle : nowCycle;
-        return merged;
-      } catch {
-        return createInitialState();
-      }
-    }
-
-    function saveState() {
-      const nowCycle = getCycleKey();
-      ensureCycle(nowCycle);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function fmt(n) { return Math.round(n || 0).toLocaleString(); }
-    function nowTimeStr() {
-      const d = new Date();
-      return d.toTimeString().slice(0, 5);
-    }
-
-    function computeCycleStats(cycleKey) {
-      const cyc = ensureCycle(cycleKey);
-      const charStats = {};
-      state.characters.forEach(c => {
-        charStats[c.id] = { id: c.id, name: c.name, clazz: c.clazz, unbound: 0, bound: 0, total: 0, energy: 0 };
-      });
-
-      let unbound = 0, bound = 0, energy = 0;
-      let sancDone = 0, sancTotal = state.characters.length * 4, sancTickets = 0;
-
-      // 1. 聖域（S4 保留角色收益差異，例如每 100K 額外 +5% 收益）
-      state.characters.forEach(c => {
-        const sMap = cyc.sanctuary[c.id] || {};
-        ['S1','S2','S3','S4'].forEach(stage => {
-          const item = sMap[stage];
-          if (!item || !item.done) return;
-          sancDone++;
-          const cfg = DEFAULTS.sanctuary[stage].diffs[item.diff] || Object.values(DEFAULTS.sanctuary[stage].diffs)[0];
-          const mult = stage === 'S4' ? (1 + Math.max(0, (c.k - cfg.k)) / 2000) : 1;
-          const runs = 1 + (item.tickets || 0);
-          sancTickets += (item.tickets || 0);
-          const u = cfg.unbound * mult * runs;
-          const b = cfg.bound * mult * runs;
-          const e = cfg.energy * runs;
-          unbound += u; bound += b; energy += e;
-          if (charStats[c.id]) {
-            charStats[c.id].unbound += u; charStats[c.id].bound += b; charStats[c.id].total += u + b; charStats[c.id].energy += e;
-          }
-        });
-      });
-
-      // 2. 遠征（全帳號共用前 63 場，跨越自動拆分）
-      let expUsed = 0;
-      const expDetails = cyc.expeditionLogs.map(log => {
-        const cfgStar = DEFAULTS.expedition[log.star];
-        const diffCfg = cfgStar[log.diff];
-        let u = 0, b = 0, e = 0;
-        for (let i = 0; i < log.runs; i++) {
-          expUsed++;
-          const inQuota = expUsed <= DEFAULTS.expQuota;
-          let runU = 0, runB = 0;
-          if (log.star <= 5) {
-            runB = diffCfg.bound + diffCfg.unbound;
-          } else if (log.star === 6) {
-            if (inQuota) { runB = diffCfg.bound; runU = diffCfg.unbound; }
-            else { runB = diffCfg.bound + diffCfg.unbound; }
-          } else {
-            if (inQuota) { runU = diffCfg.unbound + diffCfg.bound; }
-            else { runB = diffCfg.unbound + diffCfg.bound; }
-          }
-          u += runU; b += runB; e += diffCfg.energy;
-        }
-        unbound += u; bound += b; energy += e;
-        if (charStats[log.charId]) {
-          charStats[log.charId].unbound += u; charStats[log.charId].bound += b; charStats[log.charId].total += u + b; charStats[log.charId].energy += e;
-        }
-        return { ...log, u, b, e };
-      });
-
-      // 3. 超越（全帳號共用前 15 場，第 16 場起非綁定轉綁定）
-      let transUsed = 0;
-      const transDetails = cyc.transcendenceLogs.map(log => {
-        const cfg = DEFAULTS.transcendence[log.stageKey];
-        let u = 0, b = 0, e = 0;
-        for (let i = 0; i < log.runs; i++) {
-          transUsed++;
-          const inQuota = transUsed <= DEFAULTS.transQuota;
-          if (inQuota) { u += cfg.unbound; b += cfg.bound; }
-          else { b += cfg.unbound + cfg.bound; }
-          e += cfg.energy;
-        }
-        unbound += u; bound += b; energy += e;
-        if (charStats[log.charId]) {
-          charStats[log.charId].unbound += u; charStats[log.charId].bound += b; charStats[log.charId].total += u + b; charStats[log.charId].energy += e;
-        }
-        return { ...log, u, b, e };
-      });
-
-      return {
-        unbound, bound, total: unbound + bound, energy,
-        expUsed, transUsed, sancDone, sancTotal, sancTickets,
-        charRanking: Object.values(charStats).sort((a, b) => b.unbound - a.unbound || b.total - a.total),
-        expDetails, transDetails
-      };
-    }
-
-    function getCharChallenges(k) {
-      let maxExp = '無';
-      [7,6,5,4,3,2,1].forEach(s => {
-        if (maxExp === '無' && k >= DEFAULTS.expedition[s].k) {
-          maxExp = `${s}星 (${k >= DEFAULTS.expedition[s].k + 80 ? '困難' : '普通'})`;
-        }
-      });
-      let maxTrans = '無';
-      ['7-3','7-2','7-1','6-3','6-2','6-1'].forEach(key => {
-        if (maxTrans === '無' && k >= DEFAULTS.transcendence[key].k) maxTrans = key.replace('-', '星 第') + '階段';
-      });
-      let maxSanc = '無';
-      if (k >= 1150) maxSanc = 'S4 困難';
-      else if (k >= 950) maxSanc = 'S4 普通';
-      else if (k >= 700) maxSanc = 'S4 簡單';
-      else if (k >= 650) maxSanc = 'S3 困難';
-      else if (k >= 450) maxSanc = 'S3 普通';
-      else if (k >= 300) maxSanc = 'S3 簡單';
-      else if (k >= 180) maxSanc = 'S2';
-      else if (k >= 80) maxSanc = 'S1';
-
-      const allKs = [80,100,120,180,200,280,300,400,450,500,600,650,700,800,950,1000,1150,1200].sort((a,b)=>a-b);
-      const nextK = allKs.find(v => v > k);
-      const gap = nextK ? `${nextK - k}K (至 ${nextK}K)` : '已達最高';
-      return { maxExp, maxTrans, maxSanc, gap };
-    }
-
-    function render() {
-      const t = I18N[state.lang] || I18N['zh-Hant'];
-      const nowCycle = getCycleKey();
-      ensureCycle(nowCycle);
-      const cycKey = state.selectedCycle || nowCycle;
-      const stats = computeCycleStats(cycKey);
-
-      document.getElementById('t_title').textContent = t.title;
-      document.getElementById('cycleInfo').textContent = `週期：${cycKey} (每週三 05:00 重置)`;
-      document.getElementById('btnExport').textContent = t.export;
-      document.getElementById('btnImport').textContent = t.import;
-      ['overview','characters','sanctuary','expedition','transcendence'].forEach(p => {
-        const el = document.getElementById('nav_' + p);
-        el.textContent = t[p];
-        el.classList.toggle('active', state.activePage === p);
-        document.getElementById('page-' + p).classList.toggle('active', state.activePage === p);
-      });
-
-      renderOverview(t, stats, cycKey);
-      renderCharacters(t);
-      renderSanctuary(t, cycKey);
-      renderExpedition(t, cycKey, stats);
-      renderTranscendence(t, cycKey, stats);
-      saveState();
-    }
-
-    function renderOverview(t, stats, cycKey) {
-      const cycles = Object.keys(state.cycles).sort().reverse();
-      const recs = state.characters.map(c => {
-        const expStar = [7,6,5,4,3,2,1].find(s => c.k >= DEFAULTS.expedition[s].k);
-        const transKey = ['7-3','7-2','7-1','6-3','6-2','6-1'].find(k => c.k >= DEFAULTS.transcendence[k].k);
-        const bestExp = expStar ? `${expStar}星${expStar>=6?'(優先非綁定)':''}` : '未達標';
-        const bestTrans = transKey ? `${transKey.replace('-','星 ')}階段` : '未達標';
-        return `<tr><td>${c.name}</td><td>${c.k}K</td><td>${bestExp}</td><td>${bestTrans}</td></tr>`;
-      }).join('');
-
-      document.getElementById('page-overview').innerHTML = `
-        <div class="grid grid-4">
-          <div class="card"><div class="kpi-label">${t.unbound}</div><div class="kpi-value unbound">${fmt(stats.unbound)}</div></div>
-          <div class="card"><div class="kpi-label">${t.bound}</div><div class="kpi-value bound">${fmt(stats.bound)}</div></div>
-          <div class="card"><div class="kpi-label">${t.total}</div><div class="kpi-value">${fmt(stats.total)}</div></div>
-          <div class="card"><div class="kpi-label">${t.energy}</div><div class="kpi-value">${fmt(stats.energy)}</div></div>
-        </div>
-        <div class="grid grid-2" style="margin-top:14px">
-          <div class="card">
-            <h3>帳號額度與聖域進度</h3>
-            <div>遠征：${stats.expUsed} / ${DEFAULTS.expQuota}</div>
-            <div class="progress"><div style="width:${Math.min(100, stats.expUsed/DEFAULTS.expQuota*100)}%"></div></div>
-            <div style="margin-top:10px">超越：${stats.transUsed} / ${DEFAULTS.transQuota}</div>
-            <div class="progress"><div style="width:${Math.min(100, stats.transUsed/DEFAULTS.transQuota*100)}%"></div></div>
-            <div style="margin-top:10px" class="muted">聖域完成：${stats.sancDone} / ${stats.sancTotal}（額外聖域券：${stats.sancTickets}）</div>
-          </div>
-          <div class="card">
-            <h3>${t.history}</h3>
-            <div class="row">
-              <select id="cycleSelect">
-                ${cycles.map(k => `<option value="${k}" ${k===cycKey?'selected':''}>${k} 週期</option>`).join('')}
-              </select>
-            </div>
-            <p class="muted" style="margin-top:8px">切換不同週期可檢視該週實際收益與場次，歷史資料自動保留。</p>
-          </div>
-        </div>
-        <div class="grid grid-2" style="margin-top:14px">
-          <div class="card">
-            <h3>${t.ranking}</h3>
-            <table>
-              <thead><tr><th>#</th><th>${t.char}</th><th>${t.unbound}</th><th>${t.total}</th></tr></thead>
-              <tbody>
-                ${stats.charRanking.map((r, i) => `<tr><td>${i+1}</td><td>${r.name} <span class="muted">(${r.clazz})</span></td><td class="unbound">${fmt(r.unbound)}</td><td>${fmt(r.total)}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-          <div class="card">
-            <h3>${t.recommend}</h3>
-            <table>
-              <thead><tr><th>${t.char}</th><th>K</th><th>遠征</th><th>超越</th></tr></thead>
-              <tbody>${recs}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-      document.getElementById('cycleSelect').onchange = (e) => {
-        state.selectedCycle = e.target.value;
-        render();
-      };
-    }
-
-    function renderCharacters(t) {
-      const rows = state.characters.map(c => {
-        const ch = getCharChallenges(c.k);
-        return `
-          <tr>
-            <td><input data-cname="${c.id}" value="${c.name}" style="width:120px" /></td>
-            <td>
-              <select data-cclass="${c.id}">
-                ${CLASSES.map(cl => `<option value="${cl}" ${cl===c.clazz?'selected':''}>${cl}</option>`).join('')}
-              </select>
-            </td>
-            <td><input type="number" data-ck="${c.id}" value="${c.k}" min="0" style="width:85px" /></td>
-            <td>${ch.maxExp}</td>
-            <td>${ch.maxTrans}</td>
-            <td>${ch.maxSanc}</td>
-            <td class="muted">${ch.gap}</td>
-            <td>${state.characters.length > 1 ? `<button class="danger" data-cdel="${c.id}">${t.delete}</button>` : '<span class="muted">保留1隻</span>'}</td>
-          </tr>
-        `;
-      }).join('');
-
-      document.getElementById('page-characters').innerHTML = `
-        <div class="card">
-          <h3>新增角色</h3>
-          <div class="row">
-            <input id="newCharName" placeholder="角色名稱" />
-            <select id="newCharClass">${CLASSES.map(cl => `<option value="${cl}">${cl}</option>`).join('')}</select>
-            <input id="newCharK" type="number" value="400" min="0" placeholder="K 值" style="width:100px" />
-            <button class="primary" id="btnAddChar">新增</button>
-          </div>
-        </div>
-        <div class="card" style="margin-top:14px;overflow-x:auto">
-          <h3>角色列表與可挑戰副本</h3>
-          <table>
-            <thead><tr><th>名稱</th><th>職業</th><th>K 值</th><th>最高遠征</th><th>最高超越</th><th>最高聖域</th><th>下一門檻</th><th>操作</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      `;
-
-      document.getElementById('btnAddChar').onclick = () => {
-        const name = (document.getElementById('newCharName').value || '').trim() || `角色${state.characters.length+1}`;
-        const clazz = document.getElementById('newCharClass').value;
-        const k = Math.max(0, Number(document.getElementById('newCharK').value) || 0);
-        const id = 'c' + Date.now();
-        state.characters.push({ id, name, clazz, k });
-        render();
-      };
-      document.querySelectorAll('[data-cname]').forEach(el => el.onchange = () => {
-        const c = state.characters.find(x => x.id === el.dataset.cname);
-        if (c) { c.name = el.value.trim() || c.name; render(); }
-      });
-      document.querySelectorAll('[data-cclass]').forEach(el => el.onchange = () => {
-        const c = state.characters.find(x => x.id === el.dataset.cclass);
-        if (c) { c.clazz = el.value; render(); }
-      });
-      document.querySelectorAll('[data-ck]').forEach(el => el.onchange = () => {
-        const c = state.characters.find(x => x.id === el.dataset.ck);
-        if (c) { c.k = Math.max(0, Number(el.value) || 0); render(); }
-      });
-      document.querySelectorAll('[data-cdel]').forEach(el => el.onclick = () => {
-        state.characters = state.characters.filter(x => x.id !== el.dataset.cdel);
-        render();
-      });
-    }
-
-    function renderSanctuary(t, cycKey) {
-      const cyc = ensureCycle(cycKey);
-      const blocks = state.characters.map(c => {
-        const sMap = cyc.sanctuary[c.id];
-        const rows = ['S1','S2','S3','S4'].map(stage => {
-          const item = sMap[stage];
-          const diffs = Object.keys(DEFAULTS.sanctuary[stage].diffs);
-          const cfg = DEFAULTS.sanctuary[stage].diffs[item.diff] || DEFAULTS.sanctuary[stage].diffs[diffs[0]];
-          const locked = c.k < cfg.k;
-          const diffOpts = diffs.length === 1 && diffs[0] === 'none'
-            ? `<span class="muted">不分難度</span>`
-            : `<select data-sdiff="${c.id}|${stage}">
-                ${diffs.map(d => `<option value="${d}" ${item.diff===d?'selected':''}>${d==='easy'?'簡單':d==='normal'?'普通':'困難'}</option>`).join('')}
-               </select>`;
-          return `
-            <tr>
-              <td><strong>${stage}</strong></td>
-              <td>${diffOpts}</td>
-              <td>${locked ? `<span class="lock">鎖定 (差 ${cfg.k - c.k}K)</span>` : '<span class="ok">可挑戰</span>'}</td>
-              <td><label class="chk"><input type="checkbox" data-sdone="${c.id}|${stage}" ${item.done?'checked':''} ${locked?'disabled':''} /> ${item.done?'已完成':'未完成'}</label></td>
-              <td>
-                <span class="pill">券: ${item.tickets}</span>
-                <button data-stick="${c.id}|${stage}|1">+1</button>
-                <button data-stick="${c.id}|${stage}|3">+3</button>
-                <button data-stick="${c.id}|${stage}|-1">-1</button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-        return `<div class="card"><h3>${c.name} <span class="muted">(${c.clazz} · ${c.k}K)</span></h3><table><thead><tr><th>聖域</th><th>難度</th><th>狀態</th><th>完成</th><th>聖域券</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-      }).join('');
-
-      document.getElementById('page-sanctuary').innerHTML = `<div class="grid grid-2">${blocks}</div>`;
-      document.querySelectorAll('[data-sdiff]').forEach(el => el.onchange = () => {
-        const [cid, st] = el.dataset.sdiff.split('|');
-        cyc.sanctuary[cid][st].diff = el.value;
-        render();
-      });
-      document.querySelectorAll('[data-sdone]').forEach(el => el.onchange = () => {
-        const [cid, st] = el.dataset.sdone.split('|');
-        cyc.sanctuary[cid][st].done = el.checked;
-        render();
-      });
-      document.querySelectorAll('[data-stick]').forEach(el => el.onclick = () => {
-        const [cid, st, delta] = el.dataset.stick.split('|');
-        const target = cyc.sanctuary[cid][st];
-        target.tickets = Math.max(0, (target.tickets || 0) + Number(delta));
-        if (target.tickets > 0) target.done = true;
-        render();
-      });
-    }
-
-    function renderExpedition(t, cycKey, stats) {
-      const cyc = ensureCycle(cycKey);
-      const charOpts = state.characters.map(c => `<option value="${c.id}">${c.name} (${c.k}K)</option>`).join('');
-      const logRows = stats.expDetails.map((l, idx) => {
-        const c = state.characters.find(x => x.id === l.charId);
-        return `<tr>
-          <td>${l.time}</td>
-          <td>${c ? c.name : l.charId}</td>
-          <td>${l.star}星 ${l.diff==='hard'?'困難':'普通'}</td>
-          <td><input type="number" min="1" data-eedit="${idx}" value="${l.runs}" style="width:65px" /></td>
-          <td class="unbound">${fmt(l.u)}</td>
-          <td class="bound">${fmt(l.b)}</td>
-          <td><button class="danger" data-edel="${idx}">${t.delete}</button></td>
-        </tr>`;
-      }).join('');
-
-      document.getElementById('page-expedition').innerHTML = `
-        <div class="card">
-          <h3>${t.addBatch}（已用 ${stats.expUsed} / ${DEFAULTS.expQuota}，剩餘 ${Math.max(0, DEFAULTS.expQuota - stats.expUsed)}）</h3>
-          <div class="row">
-            <select id="expChar">${charOpts}</select>
-            <select id="expStar">${[1,2,3,4,5,6,7].map(s => `<option value="${s}">${s}星</option>`).join('')}</select>
-            <select id="expDiff"><option value="normal">普通</option><option value="hard">困難</option></select>
-            <input id="expRuns" type="number" min="1" value="1" style="width:80px" />
-            <button class="primary" id="btnExpAdd">完成並記錄</button>
-            <button id="btnExpUndo">${t.undo}</button>
-          </div>
-        </div>
-        <div class="card" style="margin-top:14px;overflow-x:auto">
-          <h3>本週遠征紀錄</h3>
-          <table><thead><tr><th>${t.time}</th><th>${t.char}</th><th>${t.dungeon}</th><th>${t.runs}</th><th>${t.unbound}</th><th>${t.bound}</th><th>操作</th></tr></thead><tbody>${logRows}</tbody></table>
-        </div>
-      `;
-
-      document.getElementById('btnExpAdd').onclick = () => {
-        const charId = document.getElementById('expChar').value;
-        const star = Number(document.getElementById('expStar').value);
-        const diff = document.getElementById('expDiff').value;
-        const runs = Math.max(1, Number(document.getElementById('expRuns').value) || 1);
-        const c = state.characters.find(x => x.id === charId);
-        if (c && c.k < DEFAULTS.expedition[star].k) {
-          alert(`K 值不足（需 ${DEFAULTS.expedition[star].k}K）`);
-          return;
-        }
-        cyc.expeditionLogs.push({ time: nowTimeStr(), charId, star, diff, runs });
-        render();
-      };
-      document.getElementById('btnExpUndo').onclick = () => { cyc.expeditionLogs.pop(); render(); };
-      document.querySelectorAll('[data-eedit]').forEach(el => el.onchange = () => {
-        cyc.expeditionLogs[Number(el.dataset.eedit)].runs = Math.max(1, Number(el.value) || 1);
-        render();
-      });
-      document.querySelectorAll('[data-edel]').forEach(el => el.onclick = () => {
-        cyc.expeditionLogs.splice(Number(el.dataset.edel), 1);
-        render();
-      });
-    }
-
-    function renderTranscendence(t, cycKey, stats) {
-      const cyc = ensureCycle(cycKey);
-      const charOpts = state.characters.map(c => `<option value="${c.id}">${c.name} (${c.k}K)</option>`).join('');
-      const stageKeys = Object.keys(DEFAULTS.transcendence);
-      const logRows = stats.transDetails.map((l, idx) => {
-        const c = state.characters.find(x => x.id === l.charId);
-        return `<tr>
-          <td>${l.time}</td>
-          <td>${c ? c.name : l.charId}</td>
-          <td>${l.stageKey.replace('-', '星 第')}階段</td>
-          <td><input type="number" min="1" data-tedit="${idx}" value="${l.runs}" style="width:65px" /></td>
-          <td class="unbound">${fmt(l.u)}</td>
-          <td class="bound">${fmt(l.b)}</td>
-          <td><button class="danger" data-tdel="${idx}">${t.delete}</button></td>
-        </tr>`;
-      }).join('');
-
-      document.getElementById('page-transcendence').innerHTML = `
-        <div class="card">
-          <h3>${t.addBatch}（已用 ${stats.transUsed} / ${DEFAULTS.transQuota}，剩餘 ${Math.max(0, DEFAULTS.transQuota - stats.transUsed)}）</h3>
-          <div class="row">
-            <select id="transChar">${charOpts}</select>
-            <select id="transStage">${stageKeys.map(k => `<option value="${k}">${k.replace('-','星 第')}階段</option>`).join('')}</select>
-            <input id="transRuns" type="number" min="1" value="1" style="width:80px" />
-            <button class="primary" id="btnTransAdd">完成並記錄</button>
-            <button id="btnTransUndo">${t.undo}</button>
-          </div>
-        </div>
-        <div class="card" style="margin-top:14px;overflow-x:auto">
-          <h3>本週超越紀錄</h3>
-          <table><thead><tr><th>${t.time}</th><th>${t.char}</th><th>${t.dungeon}</th><th>${t.runs}</th><th>${t.unbound}</th><th>${t.bound}</th><th>操作</th></tr></thead><tbody>${logRows}</tbody></table>
-        </div>
-      `;
-
-      document.getElementById('btnTransAdd').onclick = () => {
-        const charId = document.getElementById('transChar').value;
-        const stageKey = document.getElementById('transStage').value;
-        const runs = Math.max(1, Number(document.getElementById('transRuns').value) || 1);
-        const c = state.characters.find(x => x.id === charId);
-        if (c && c.k < DEFAULTS.transcendence[stageKey].k) {
-          alert(`K 值不足（需 ${DEFAULTS.transcendence[stageKey].k}K）`);
-          return;
-        }
-        cyc.transcendenceLogs.push({ time: nowTimeStr(), charId, stageKey, runs });
-        render();
-      };
-      document.getElementById('btnTransUndo').onclick = () => { cyc.transcendenceLogs.pop(); render(); };
-      document.querySelectorAll('[data-tedit]').forEach(el => el.onchange = () => {
-        cyc.transcendenceLogs[Number(el.dataset.tedit)].runs = Math.max(1, Number(el.value) || 1);
-        render();
-      });
-      document.querySelectorAll('[data-tdel]').forEach(el => el.onclick = () => {
-        cyc.transcendenceLogs.splice(Number(el.dataset.tdel), 1);
-        render();
-      });
-    }
-
-    document.querySelectorAll('nav .tab').forEach(btn => {
-      btn.onclick = () => { state.activePage = btn.dataset.page; render(); };
-    });
-    const langSelect = document.getElementById('langSelect');
-    langSelect.value = state.lang;
-    langSelect.onchange = () => { state.lang = langSelect.value; render(); };
-
-    document.getElementById('btnExport').onclick = () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `aion2-calculator-${getCycleKey()}.json`;
-      a.click();
-    };
-    const importFile = document.getElementById('importFile');
-    document.getElementById('btnImport').onclick = () => importFile.click();
-    importFile.onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (data && Array.isArray(data.characters) && data.cycles) {
-          state = { ...createInitialState(), ...data };
-          render();
-        }
-      } catch { alert('備份檔案格式無效'); }
-      importFile.value = '';
-    };
-
-    render();
-  </script>
-</body>
-</html>
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#181818"><title>AION2 基納收益規劃器</title>
+<style>
+:root{color-scheme:dark;--bg:#181818;--surface:#242424;--surface2:#303030;--stroke:#454545;--text:#eeeeee;--muted:#b9b9b9;--blue:#c3c3c3;--purple:#c4a3ff;--green:#57d7ae;--amber:#f7bd72;--red:#ff8585}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,'Noto Sans TC',sans-serif}header{background:#202020;border-bottom:1px solid var(--stroke);position:sticky;top:0;z-index:10}.wrap{max-width:1160px;margin:auto;padding:14px 18px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:22px;margin:0}h2{font-size:20px;margin:0 0 14px}h3{font-size:16px;margin:0 0 11px}.sub,.small{color:var(--muted);font-size:13px}.tools,.row{display:flex;flex-wrap:wrap;gap:9px;align-items:end}.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px}button,select,input{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--stroke);border-radius:9px;padding:9px 10px;max-width:100%}button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--blue)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.primary{background:#505050;border-color:#686868;font-weight:700}.danger{color:#ffc2c2}.tab.active{background:#535353;border-color:#858585}.tab{flex-shrink:0}main{max-width:1160px;margin:auto;padding:20px 18px 65px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:var(--surface);border:1px solid var(--stroke);border-radius:12px;padding:17px;margin-bottom:12px;min-width:0}.cards .card{margin:0}.metric{font-size:clamp(19px,2.5vw,28px);font-weight:800;margin-top:5px}.hint{background:#292929;border-left:3px solid var(--blue);padding:10px 12px;border-radius:6px;margin:12px 0;color:#dedede}.warn{border-left-color:var(--amber)}label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}label.inline{flex-direction:row;align-items:center;color:var(--text)}input[type=checkbox]{width:17px;height:17px;accent-color:#bbbbbb;cursor:pointer}input[type=number]{width:100px}input[type=text]{width:150px}table{border-collapse:collapse;width:100%;font-size:14px;min-width:550px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid #424242;vertical-align:middle}th{color:var(--muted);font-weight:600}td input[type=number]{width:75px}td select{min-width:90px}.scroll{overflow-x:auto}.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#353535;color:#e0e0e0;font-size:12px}.blue{color:var(--blue)}.purple{color:var(--purple)}.green{color:var(--green)}.amber{color:var(--amber)}.bar{height:7px;background:#4b4b4b;border-radius:9px;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:var(--blue)}.logarea{max-height:440px;overflow:auto}.save{font-size:12px;color:var(--green)}footer{text-align:center;color:var(--muted);padding:0 16px 35px;font-size:12px}@media(max-width:800px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}h1{font-size:19px}}@media(max-width:430px){.wrap,main{padding-left:12px;padding-right:12px}.card{padding:13px}.metric{font-size:19px}.tools{width:100%}.tabs .tab{padding:8px 10px}}
+</style></head><body><header><div class="wrap"><div class="head"><div><h1 id="brand">AION2 基納收益規劃器</h1><div class="sub" id="period"></div></div><div class="tools"><select id="lang" aria-label="Language"><option value="zh-Hant">🇹🇼 繁體中文</option><option value="zh-Hans">🇨🇳 简体中文</option><option value="en">🌐 English</option></select><button id="export"></button><button id="import"></button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.json,application/json" hidden></div></div><nav class="tabs" id="tabs"></nav></div></header><main id="app"></main><footer id="foot"></footer>
+<script>
+'use strict';
+const KEY='aion2_calc_v2',OLD_KEY='aion2_calc_v1',MS=86400000;
+const JOBS=['守護星','劍星','殺星','拳星','精靈星','魔道星','弓星','護法星','治癒星'];
+// All rewards in 10,000 Kinah. This built-in table is not player-editable.
+// Sanctuary/Expedition 7*/Transcendence from user's TWO chest totals; Expedition 1-6* from ONE chest totals.
+const AW={san:{S1:{none:{k:150,one:200,type:'b'}},S2:{none:{k:200,one:400,type:'b'}},S3:{easy:{k:380,one:350,type:'u'},normal:{k:400,one:500,type:'u'},hard:{k:450,one:600,type:'u'}},S4:{easy:{k:700,one:500,type:'u'},normal:{k:750,one:700,type:'u'},hard:{k:800,one:800,type:'u'}}},exp:{1:{normal:{k:80,b:45,u:0}},2:{normal:{k:100,b:60,u:0}},3:{normal:{k:120,b:76.5,u:0}},4:{normal:{k:200,b:90,u:0}},5:{normal:{k:280,b:120,u:0}},6:{normal:{k:400,b:75,u:75},hard:{k:500,b:90,u:90}},7:{normal:{k:800,b:0,u:210},hard:{k:1000,b:0,u:240}}},trans:{'6-1':{k:400,one:200},'6-2':{k:500,one:240},'6-3':{k:600,one:280},'7-1':{k:800,one:480},'7-2':{k:1000,one:530},'7-3':{k:1200,one:580}}};
+const LIMIT={exp:63,trans:15};
+const D={
+'zh-Hant':{title:'AION2 基納收益規劃器',overview:'📊 總覽',characters:'👥 角色',san:'✨ 聖域',exp:'🛡️ 遠征',trans:'⚔️ 超越',rules:'📖 規則',export:'⬇ 匯出備份',import:'⬆ 匯入備份',week:'週期',reset:'每週三 05:00（台灣時間）更新',saved:'已自動儲存',failed:'⚠ 儲存失敗，請立即匯出備份',current:'本週',readOnly:'歷史週期僅供查看',unbound:'非綁定基納',bound:'綁定基納',total:'總基納',energy:'能量消耗',runs:'通關場次',quota:'非綁定額度',remaining:'剩餘',used:'累計',charactersLabel:'角色數',member:'帳號有會員（可開雙箱）',memberNote:'會員每場最多開兩箱；未開第二箱不會耗用第二箱能量。已記錄的開箱次數不受會員狀態切換影響。',recent:'最近三週',rank:'角色收益排行',history:'歷史收益',addChar:'新增角色',charName:'角色名稱',job:'職業',power:'K 值',highest:'最高可挑戰',next:'下一門檻',action:'操作',add:'新增',archive:'封存',restore:'恢復',archived:'已封存角色',noActive:'請先新增角色',sancProgress:'基本完成進度',stage:'階段',difficulty:'難度',easy:'簡單',normal:'普通',hard:'困難',none:'不分難度',done:'完成基本場',tickets:'額外完成（使用券）',ticketsHint:'券數代表已使用券完成的額外次數；未使用不計收益。',boxes:'每場開箱',one:'單箱',two:'雙箱',kReq:'最低 K',eligible:'可挑戰',locked:'未達門檻',batch:'批次完成紀錄',records:'通關歷史',singleRuns:'單箱場次',doubleRuns:'雙箱場次',order:'本批次順序',singleFirst:'單箱優先',doubleFirst:'雙箱優先',saveBatch:'＋ 記錄本批',undo:'撤銷上一批',delete:'刪除',time:'時間',reward:'獎勵',edit:'修改場次',confirmDelete:'確定刪除這筆紀錄？',confirmArchive:'將此角色封存？歷史收益保留。',confirmImport:'匯入將取代目前所有紀錄，建議先匯出備份。確定繼續？',importBad:'備份檔格式不正確',quotaHint:'63／15 是非綁定收益的分界，不限制通關總場次。雙箱仍只占一場額度。',orderHint:'批次跨越額度時依這裡的開箱順序計算；若同一批有不同副本，請分筆記錄。',energyHint:'遠征每箱 60 能量，超越每箱 80 能量。聖域能量尚未確認，暫不計入。',transHint:'⚠ 超越表格只提供總額，暫以「前15場全非綁定、第16場起全綁定」計算；如官方另有固定綁定部分，需再補充後修正。',noRecords:'目前沒有紀錄',notice:'網站設計、獎勵與 K 值由管理者維護。個人紀錄保存在此瀏覽器，請定期備份。',method:'資料不會自動跨裝置同步；清除網站資料可能遺失紀錄。',weekNotice:'只顯示最近三週，較早週次仍保留在備份資料中。',singleTotal:'單箱獎勵',doubleTotal:'雙箱獎勵',changeNotice:'編輯或刪除早期批次，會依紀錄順序重新計算後續收益。',powerWarning:'角色 K 值不足，無法紀錄此難度。',badRuns:'請輸入有效的非負整數場次，合計至少一場。',doubleWarning:'無會員無法新增雙箱場次。',bestExp:'最高遠征',bestTrans:'最高超越',bestSan:'最高聖域',boxesLabel:'寶箱總數',hint:'獎勵單位：萬基納',limited:'額度內',after:'額度後'},
+'zh-Hans':{title:'AION2 基纳收益规划器',overview:'📊 总览',characters:'👥 角色',san:'✨ 圣域',exp:'🛡️ 远征',trans:'⚔️ 超越',rules:'📖 规则',export:'⬇ 导出备份',import:'⬆ 导入备份',week:'周期',reset:'每周三 05:00（台湾时间）更新',saved:'已自动保存',failed:'⚠ 保存失败，请立即导出备份',current:'本周',readOnly:'历史周期仅供查看',unbound:'非绑定基纳',bound:'绑定基纳',total:'总基纳',energy:'能量消耗',runs:'通关场次',quota:'非绑定额度',remaining:'剩余',used:'累计',charactersLabel:'角色数',member:'账号有会员（可开双箱）',memberNote:'会员每场最多开两箱；只开一箱只消耗单箱能量。已记录的开箱次数不会改变。',recent:'最近三周',rank:'角色收益排名',history:'历史收益',addChar:'新增角色',charName:'角色名称',job:'职业',power:'K值',highest:'最高可挑战',next:'下一门槛',action:'操作',add:'新增',archive:'归档',restore:'恢复',archived:'已归档角色',noActive:'请先新增角色',sancProgress:'基础完成进度',stage:'阶段',difficulty:'难度',easy:'简单',normal:'普通',hard:'困难',none:'无难度区分',done:'完成基础场',tickets:'额外完成（使用券）',ticketsHint:'券数代表已使用券完成的额外次数；没使用不计收益。',boxes:'每场开箱',one:'单箱',two:'双箱',kReq:'最低K',eligible:'可挑战',locked:'未达门槛',batch:'批次完成记录',records:'通关历史',singleRuns:'单箱场次',doubleRuns:'双箱场次',order:'本批顺序',singleFirst:'单箱优先',doubleFirst:'双箱优先',saveBatch:'＋ 记录本批',undo:'撤销上一批',delete:'删除',time:'时间',reward:'奖励',edit:'修改场次',confirmDelete:'确定删除这条记录？',confirmArchive:'将此角色归档？历史收益保留。',confirmImport:'导入将替换当前所有记录，建议先导出备份。确定继续？',importBad:'备份文件格式不正确',quotaHint:'63／15 是非绑定收益分界，不限制通关场次。双箱只占一场额度。',orderHint:'跨越额度时按照此处单箱双箱的顺序计算。不同副本请分别记录。',energyHint:'远征每箱60能量，超越每箱80能量。圣域能量未确认，暂不计。',transHint:'⚠ 超越资料仅提供总额，暂按前15场全非绑定、第16场起全绑定计算；固定绑定部分待确认。',noRecords:'暂无记录',notice:'奖励与门槛由管理员维护。个人资料保存在此浏览器，请定期备份。',method:'不会自动跨设备同步；清除网站数据可能丢失记录。',weekNotice:'只显示最近三周，较早记录仍保留在备份中。',singleTotal:'单箱奖励',doubleTotal:'双箱奖励',changeNotice:'修改早期批次会重新计算之后的收益。',powerWarning:'角色K值不足，无法记录此难度。',badRuns:'请输入非负整数，合计至少一场。',doubleWarning:'无会员不能新增双箱场次。',bestExp:'最高远征',bestTrans:'最高超越',bestSan:'最高圣域',boxesLabel:'宝箱总数',hint:'奖励单位：万基纳',limited:'额度内',after:'额度后'},
+'en':{title:'AION2 Kinah Planner',overview:'📊 Overview',characters:'👥 Characters',san:'✨ Sanctuary',exp:'🛡️ Expedition',trans:'⚔️ Transcendence',rules:'📖 Rules',export:'⬇ Export',import:'⬆ Import',week:'Week',reset:'Resets Wednesday 05:00 Taiwan time',saved:'Automatically saved',failed:'⚠ Save failed; export a backup now',current:'Current',readOnly:'Past weeks are read-only',unbound:'Unbound Kinah',bound:'Bound Kinah',total:'Total Kinah',energy:'Energy used',runs:'Clears',quota:'Unbound quota',remaining:'Remaining',used:'Completed',charactersLabel:'Characters',member:'Account membership (two chests allowed)',memberNote:'Members may open up to two chests per clear. Opening just one costs energy for one. Existing logs are unchanged.',recent:'Last 3 weeks',rank:'Character rankings',history:'Weekly history',addChar:'Add character',charName:'Character name',job:'Class',power:'Power (K)',highest:'Highest available',next:'Next unlock',action:'Action',add:'Add',archive:'Archive',restore:'Restore',archived:'Archived characters',noActive:'Add a character first',sancProgress:'Base completion',stage:'Stage',difficulty:'Difficulty',easy:'Easy',normal:'Normal',hard:'Hard',none:'Single difficulty',done:'Base clear',tickets:'Extra clears (tickets)',ticketsHint:'Only tickets used for completed extra clears count as rewards.',boxes:'Chests per clear',one:'One',two:'Two',kReq:'Required K',eligible:'Available',locked:'Locked',batch:'Batch log',records:'Clear history',singleRuns:'One-chest clears',doubleRuns:'Two-chest clears',order:'Batch order',singleFirst:'One-chest first',doubleFirst:'Two-chest first',saveBatch:'＋ Add batch',undo:'Undo last batch',delete:'Delete',time:'Time',reward:'Rewards',edit:'Edit clears',confirmDelete:'Delete this entry?',confirmArchive:'Archive character? Historical rewards remain.',confirmImport:'Import replaces your current records. Export a backup first. Continue?',importBad:'Invalid backup format',quotaHint:'63/15 limits unbound rewards, not total clears. Two chests still count as one clear.',orderHint:'When quota is crossed, calculation follows the one/two-chest order selected. Use separate entries for different dungeons.',energyHint:'Energy per chest: expedition 60, transcendence 80. Sanctuary energy is not confirmed and excluded.',transHint:'⚠ Transcendence data contains totals only. For now, all rewards are assumed unbound in first 15 clears and bound afterwards; any fixed bound component needs confirmation.',noRecords:'No entries yet',notice:'Rewards and K requirements are maintained by the site owner. Data stays in this browser; back up regularly.',method:'No automatic cross-device sync. Clearing site data may erase records.',weekNotice:'Only the latest 3 weeks are displayed. Older records remain in backups.',singleTotal:'One chest',doubleTotal:'Two chests',changeNotice:'Editing prior batches recalculates later rewards.',powerWarning:'Character does not meet K requirement.',badRuns:'Enter nonnegative whole numbers with at least one total clear.',doubleWarning:'Membership is required for two-chest clears.',bestExp:'Top expedition',bestTrans:'Top transcendence',bestSan:'Top sanctuary',boxesLabel:'Chests opened',hint:'Rewards in 10,000 Kinah',limited:'Within quota',after:'After quota'}
+};
+function tr(k){return (D[st.lang]||D['zh-Hant'])[k]||D['zh-Hant'][k]||k}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(n){return Number(n||0).toLocaleString(st.lang==='en'?'en-US':'zh-TW',{maximumFractionDigits:2})}
+function keyFor(date=new Date()){const tw=new Date(date.getTime()+8*3600000-5*3600000);const day=tw.getUTCDay(),shift=(day+4)%7;return new Date(Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate()-shift)).toISOString().slice(0,10)}
+function blankCycle(){return {san:{},exp:[],trans:[]}}
+function initial(){return {version:2,lang:'zh-Hant',page:'overview',member:false,characters:[{id:'sample',name:'範例護法',job:'護法星',k:850,active:true}],cycles:{[keyFor()]:blankCycle()},selected:keyFor()}}
+function migrate(p){if(!p||!Array.isArray(p.characters)||!p.cycles||typeof p.cycles!=='object')throw Error('invalid');if(p.version===2)return p;
+let s=initial();s.lang=D[p.lang]?p.lang:'zh-Hant';s.characters=p.characters.map(c=>({id:String(c.id),name:String(c.name||'角色'),job:c.clazz||c.job||'護法星',k:Number(c.k)||0,active:true}));s.cycles={};for(const [week,cy] of Object.entries(p.cycles)){const out=blankCycle();for(const [id,a] of Object.entries(cy.sanctuary||{})){out.san[id]={};for(const [stage,v] of Object.entries(a||{}))out.san[id][stage]={done:!!v.done,diff:v.diff||'none',tickets:Math.max(0,Number(v.tickets)||0),boxes:1};}out.exp=(cy.expeditionLogs||[]).map(l=>({id:crypto.randomUUID(),ts:week+'T'+(l.time||'12:00')+':00',charId:l.charId,star:Number(l.star),diff:l.diff||'normal',single:Math.max(0,Number(l.runs)||0),double:0,order:'single'}));out.trans=(cy.transcendenceLogs||[]).map(l=>({id:crypto.randomUUID(),ts:week+'T'+(l.time||'12:00')+':00',charId:l.charId,stage:l.stageKey,single:Math.max(0,Number(l.runs)||0),double:0,order:'single'}));s.cycles[week]=out;}s.selected=keyFor();return s}
+let st,saveError=false,fromOld=false;try{const raw=localStorage.getItem(KEY);if(raw)st=migrate(JSON.parse(raw));else{const old=localStorage.getItem(OLD_KEY);if(old){st=migrate(JSON.parse(old));fromOld=true}else st=initial()}}catch(e){console.error('Failed loading saved state',e);st=initial();saveError=true}
+function ensure(week){if(!st.cycles[week])st.cycles[week]=blankCycle();let c=st.cycles[week];if(!c.san)c.san={};if(!Array.isArray(c.exp))c.exp=[];if(!Array.isArray(c.trans))c.trans=[];return c}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(st));saveError=false}catch(e){console.error(e);saveError=true}}
+function activeChars(){return st.characters.filter(c=>c.active!==false)}
+function char(id){return st.characters.find(c=>c.id===id)}
+function can(c,req){return !!c&&Number(c.k)>=req}
+function challenge(c){let exp='—',trans='—',san='—';for(let star=7;star>=1;star--){for(const diff of ['hard','normal']){let x=AW.exp[star][diff];if(x&&can(c,x.k)){exp=star+'★ '+tr(diff);break}}if(exp!=='—')break}for(const stage of Object.keys(AW.trans).reverse()){if(can(c,AW.trans[stage].k)){trans=stage.replace('-','★ / ');break}}for(const s of ['S4','S3','S2','S1']){for(const diff of ['hard','normal','easy','none']){let x=AW.san[s][diff];if(x&&can(c,x.k)){san=s+' '+tr(diff);break}}if(san!=='—')break}const ks=Object.values(AW.exp).flatMap(o=>Object.values(o).map(v=>v.k)).concat(Object.values(AW.trans).map(v=>v.k),Object.values(AW.san).flatMap(o=>Object.values(o).map(v=>v.k))).sort((a,b)=>a-b);let next=ks.find(k=>k>c.k);return {exp,trans,san,next:next?`${fmt(next-c.k)}K → ${fmt(next)}K`:'✓'}}
+function sanityRuns(single,double){return Number.isSafeInteger(single)&&Number.isSafeInteger(double)&&single>=0&&double>=0&&single+double>0&&single+double<=100000000}
+function calc(week){let cy=ensure(week),u=0,b=0,energy=0,expUsed=0,transUsed=0,sancDone=0,sancExtra=0;let byChar={};st.characters.forEach(c=>byChar[c.id]={name:c.name,job:c.job,u:0,b:0,energy:0});const add=(id,uu,bb,ee)=>{u+=uu;b+=bb;energy+=ee;if(byChar[id]){byChar[id].u+=uu;byChar[id].b+=bb;byChar[id].energy+=ee}};
+for(const [id,ss] of Object.entries(cy.san)){for(const [stage,a] of Object.entries(ss||{})){if(!a||!a.done||!AW.san[stage])continue;const cfg=AW.san[stage][a.diff]||Object.values(AW.san[stage])[0];const runs=1+Math.max(0,Number(a.tickets)||0),boxes=a.boxes===2?2:1,amount=cfg.one*runs*boxes;sancDone++;sancExtra+=runs-1;add(id,cfg.type==='u'?amount:0,cfg.type==='b'?amount:0,0)}}
+function batch(log,kind){let config=kind==='exp'?AW.exp[log.star]?.[log.diff]:AW.trans[log.stage];if(!config)return {u:0,b:0,e:0,runs:0,boxes:0,...log};let used=kind==='exp'?expUsed:transUsed,quota=LIMIT[kind],sumU=0,sumB=0,boxTotal=0,runsTotal=0;let chunks=(log.order==='double'?[[2,log.double],[1,log.single]]:[[1,log.single],[2,log.double]]);for(const [box,nRaw] of chunks){let n=Number(nRaw)||0;if(!Number.isSafeInteger(n)||n<=0)continue;n=Math.min(n,100000000);let pre=Math.max(0,Math.min(n,quota-used)),post=n-pre;let unitB=kind==='exp'?config.b:0,unitU=kind==='exp'?config.u:config.one;
+if(kind==='exp' && Number(log.star)<=5){sumB+=(unitB+unitU)*n*box;}else{sumU+=unitU*pre*box;sumB+=(unitB*n+unitU*post)*box;}used+=n;boxTotal+=n*box;runsTotal+=n}
+let e=boxTotal*(kind==='exp'?60:80);add(log.charId,sumU,sumB,e);return {...log,u:sumU,b:sumB,e,runs:runsTotal,boxes:boxTotal}}
+let expDetails=cy.exp.map(l=>{const x=batch(l,'exp');expUsed+=x.runs;return x});let transDetails=cy.trans.map(l=>{const x=batch(l,'trans');transUsed+=x.runs;return x});return {u,b,energy,total:u+b,expUsed,transUsed,sancDone,sancExtra,byChar,expDetails,transDetails}}
+function readOnly(){return st.selected!==keyFor()}
+const lastForm={exp:null,trans:null};
+function pageList(){return ['overview','characters','san','exp','trans','rules']}
+function render(){const now=keyFor();ensure(now);if(!st.cycles[st.selected])st.selected=now;document.documentElement.lang=st.lang;document.getElementById('brand').textContent=tr('title');document.getElementById('period').textContent=tr('reset');document.getElementById('lang').value=st.lang;document.getElementById('export').textContent=tr('export');document.getElementById('import').textContent=tr('import');document.getElementById('tabs').innerHTML=pageList().map(p=>`<button type="button" class="tab ${st.page===p?'active':''}" data-page="${p}">${tr(p)}</button>`).join('');document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{st.page=b.dataset.page;render()});const app=document.getElementById('app'),cy=ensure(st.selected),stats=calc(st.selected);app.innerHTML={overview:()=>overview(stats),characters:()=>characters(),san:()=>sanctuary(cy),exp:()=>dungeon('exp',cy,stats),trans:()=>dungeon('trans',cy,stats),rules:()=>rules()}[st.page]();document.getElementById('foot').textContent=tr('notice')+' · '+tr('method');bind(stats);store();const m=document.getElementById('saveMsg');if(m){m.textContent=(saveError?tr('failed'):tr('saved'));m.style.color=saveError?'var(--red)':'var(--green)'}}
+function metric(k,n,cls=''){return `<article class="card"><div class="small">${tr(k)}</div><div class="metric ${cls}">${fmt(n)}</div></article>`}
+function quotaPanel(kind,n){let q=LIMIT[kind];return `<div><b>${tr(kind)}</b> <span class="badge">${tr('runs')}: ${fmt(n)}</span><span class="badge">${tr('remaining')}: ${fmt(Math.max(0,q-n))}/${q}</span><div class="bar"><span style="width:${Math.min(100,100*n/q)}%"></span></div></div>`}
+function overview(s){let start=new Date(keyFor()+'T00:00:00Z'),weeks=[0,7,14].map(n=>new Date(start.getTime()-n*MS).toISOString().slice(0,10));let r=Object.values(s.byChar).sort((a,b)=>b.u-a.u);return `<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2>${tr('overview')}</h2><div class="small">${tr('hint')}</div></div><label>${tr('recent')}<select id="cycle">${weeks.map(w=>`<option value="${esc(w)}" ${w===st.selected?'selected':''}>${w} ${w===keyFor()?'('+tr('current')+')':''}</option>`).join('')}</select></label></div>${readOnly()?`<p class="hint warn">${tr('readOnly')}</p>`:''}<div class="cards">${metric('unbound',s.u,'blue')}${metric('bound',s.b,'purple')}${metric('total',s.total)}${metric('energy',s.energy,'amber')}</div><div class="grid" style="margin-top:12px"><section class="card"><h3>${tr('quota')}</h3>${quotaPanel('exp',s.expUsed)}${quotaPanel('trans',s.transUsed)}<div class="small">${tr('sancProgress')}: ${s.sancDone} / ${st.characters.length*4} · ${tr('tickets')}: ${s.sancExtra}</div></section><section class="card"><h3>${tr('rank')}</h3><div class="scroll"><table><thead><tr><th>${tr('charName')}</th><th>${tr('unbound')}</th><th>${tr('bound')}</th></tr></thead><tbody>${r.map(c=>`<tr><td>${esc(c.name)}</td><td class="blue">${fmt(c.u)}</td><td class="purple">${fmt(c.b)}</td></tr>`).join('')}</tbody></table></div></section></div><div class="card"><h3>${tr('history')}</h3><p class="small">${tr('weekNotice')}</p><p class="small">${tr('method')}</p><span class="save" id="saveMsg" role="status"></span></div>`}
+function characters(){let rows=st.characters.map(c=>{let x=challenge(c);return `<tr><td><input data-cname="${esc(c.id)}" value="${esc(c.name)}" ${!c.active?'disabled':''} aria-label="${tr('charName')}"></td><td><select data-job="${esc(c.id)}" ${!c.active?'disabled':''}>${JOBS.map(j=>`<option ${c.job===j?'selected':''}>${j}</option>`).join('')}</select></td><td><input data-power="${esc(c.id)}" type="number" min="0" step="1" value="${Math.max(0,c.k)}" ${!c.active?'disabled':''}></td><td>${esc(x.exp)}</td><td>${esc(x.trans)}</td><td>${esc(x.san)}</td><td>${x.next}</td><td><button type="button" data-toggle="${esc(c.id)}">${tr(c.active===false?'restore':'archive')}</button></td></tr>`}).join('');return `<h2>${tr('characters')}</h2><div class="card"><label class="inline"><input id="member" type="checkbox" ${st.member?'checked':''}> ${tr('member')}</label><div class="small">${tr('memberNote')}</div></div><div class="card"><h3>${tr('addChar')}</h3><div class="row"><label>${tr('charName')}<input type="text" id="newName" maxlength="60" placeholder="${tr('charName')}"></label><label>${tr('job')}<select id="newJob">${JOBS.map(j=>`<option>${j}</option>`).join('')}</select></label><label>${tr('power')}<input type="number" id="newK" value="400" min="0" step="1"></label><button class="primary" id="addChar">${tr('add')}</button></div></div><div class="card"><h3>${tr('highest')}</h3><div class="scroll"><table><thead><tr><th>${tr('charName')}</th><th>${tr('job')}</th><th>${tr('power')}</th><th>${tr('bestExp')}</th><th>${tr('bestTrans')}</th><th>${tr('bestSan')}</th><th>${tr('next')}</th><th>${tr('action')}</th></tr></thead><tbody>${rows}</tbody></table></div></div><p class="small">${tr('notice')}</p><span class="save" id="saveMsg"></span>`}
+function sanctuary(cy){let list=activeChars();if(!list.length)return `<div class="card">${tr('noActive')}</div>`;return `<h2>${tr('san')}</h2>${readOnly()?`<p class="hint warn">${tr('readOnly')}</p>`:''}<p class="hint">${tr('ticketsHint')} · ${tr('energyHint')}</p><div class="grid">${list.map(c=>`<section class="card"><h3>${esc(c.name)} <span class="small">${c.k}K · ${esc(c.job)}</span></h3><div class="scroll"><table><thead><tr><th>${tr('stage')}</th><th>${tr('difficulty')}</th><th>${tr('kReq')}</th><th>${tr('done')}</th><th>${tr('tickets')}</th><th>${tr('boxes')}</th></tr></thead><tbody>${['S1','S2','S3','S4'].map(stage=>{let item=cy.san[c.id]?.[stage]||{diff:Object.keys(AW.san[stage])[0],done:false,tickets:0,boxes:1},cfg=AW.san[stage],d=cfg[item.diff]?item.diff:Object.keys(cfg)[0],req=cfg[d].k,lock=!can(c,req);let dis=readOnly()?'disabled':'';return `<tr><td><b>${stage}</b></td><td><select data-sdiff="${esc(c.id)}|${stage}" ${dis}>${Object.keys(cfg).map(opt=>`<option value="${opt}" ${opt===d?'selected':''}>${tr(opt)}</option>`).join('')}</select></td><td class="${lock?'amber':'green'}">${req}K ${lock?'🔒':''}</td><td><input type="checkbox" data-sdone="${esc(c.id)}|${stage}" ${item.done?'checked':''} ${dis} ${lock?'disabled':''}></td><td><input type="number" min="0" step="1" data-sticket="${esc(c.id)}|${stage}" value="${item.tickets||0}" ${dis} ${lock?'disabled':''}></td><td><select data-sboxes="${esc(c.id)}|${stage}" ${dis}>${[1,2].filter(n=>n===1||st.member||item.boxes===2).map(n=>`<option value="${n}" ${item.boxes===n?'selected':''}>${tr(n===1?'one':'two')}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div></section>`).join('')}</div>`}
+function dungeon(kind,cy,s){let isExp=kind==='exp',list=s[kind+'Details'],logs=cy[kind],readonly=readOnly(),pref=lastForm[kind]||{};const opts=activeChars().map(c=>`<option value="${esc(c.id)}" ${pref.charId===c.id?'selected':''}>${esc(c.name)} (${c.k}K)</option>`).join('');function stageOpt(){return isExp?Object.keys(AW.exp).map(k=>`<option value="${k}" ${String(pref.stage)===k?'selected':''}>${k}★</option>`).join(''):Object.keys(AW.trans).map(k=>`<option value="${k}" ${pref.stage===k?'selected':''}>${k.replace('-','★ / ')}</option>`).join('')};let body=list.map(l=>{let c=char(l.charId);let d=isExp?`${l.star}★ ${tr(l.diff)}`:l.stage.replace('-','★ / ');return `<tr><td>${esc(new Date(l.ts).toLocaleString(st.lang==='en'?'en-US':'zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})||'')}</td><td>${esc(c?.name||'—')}</td><td>${esc(d)}</td><td><input type="number" min="0" step="1" value="${l.single||0}" data-change="${esc(l.id)}|single" ${readonly?'disabled':''}></td><td><input type="number" min="0" step="1" value="${l.double||0}" data-change="${esc(l.id)}|double" ${readonly?'disabled':''}></td><td class="blue">${fmt(l.u)}</td><td class="purple">${fmt(l.b)}</td><td>${fmt(l.e)}</td><td><button type="button" class="danger" data-del="${esc(l.id)}" ${readonly?'disabled':''}>${tr('delete')}</button></td></tr>`}).join('');return `<h2>${tr(kind)}</h2>${readonly?`<div class="hint warn">${tr('readOnly')}</div>`:''}<div class="cards" style="margin-bottom:12px">${metric('runs',s[kind+'Used'])}${metric('remaining',Math.max(0,LIMIT[kind]-s[kind+'Used']))}${metric('unbound',list.reduce((a,l)=>a+l.u,0),'blue')}${metric('bound',list.reduce((a,l)=>a+l.b,0),'purple')}</div><div class="card"><h3>${tr('batch')}</h3><div class="row"><label>${tr('charName')}<select id="batchChar">${opts}</select></label><label>${isExp?tr('stage'):tr('stage')}<select id="batchStage">${stageOpt()}</select></label>${isExp?`<label>${tr('difficulty')}<select id="batchDiff"></select></label>`:''}<label>${tr('singleRuns')}<input type="number" id="singleRuns" min="0" step="1" value="${pref.single??1}"></label><label>${tr('doubleRuns')}<input type="number" id="doubleRuns" min="0" step="1" value="${pref.double??0}" ></label><label>${tr('order')}<select id="order"><option value="single" ${pref.order==='double'?'':'selected'}>${tr('singleFirst')}</option><option value="double" ${pref.order==='double'?'selected':''}>${tr('doubleFirst')}</option></select></label><button class="primary" id="addBatch" ${readonly||!activeChars().length?'disabled':''}>${tr('saveBatch')}</button><button id="undo" ${readonly||!logs.length?'disabled':''}>${tr('undo')}</button></div><div class="hint">${tr('quotaHint')}<br>${tr('orderHint')}<br>${tr('energyHint')}</div>${!isExp?`<p class="hint warn">${tr('transHint')}</p>`:''}</div><section class="card"><h3>${tr('records')}</h3><div class="small">${tr('changeNotice')}</div><div class="scroll logarea"><table><thead><tr><th>${tr('time')}</th><th>${tr('charName')}</th><th>${tr('stage')}</th><th>${tr('singleRuns')}</th><th>${tr('doubleRuns')}</th><th>${tr('unbound')}</th><th>${tr('bound')}</th><th>${tr('energy')}</th><th>${tr('action')}</th></tr></thead><tbody>${body||`<tr><td colspan="9">${tr('noRecords')}</td></tr>`}</tbody></table></div></section>`}
+function rules(){let san=Object.entries(AW.san).flatMap(([s,ds])=>Object.entries(ds).map(([diff,x])=>`<tr><td>${s}</td><td>${tr(diff)}</td><td>${x.k}K</td><td>${fmt(x.one)}</td><td>${fmt(x.one*2)}</td><td>${tr(x.type==='b'?'bound':'unbound')}</td></tr>`)).join('');let exp=Object.entries(AW.exp).flatMap(([s,ds])=>Object.entries(ds).map(([diff,x])=>`<tr><td>${s}★</td><td>${tr(diff)}</td><td>${x.k}K</td><td>${fmt(x.b)} + ${fmt(x.u)}</td><td>${fmt(2*x.b)} + ${fmt(2*x.u)}</td></tr>`)).join('');let trans=Object.entries(AW.trans).map(([s,x])=>`<tr><td>${s.replace('-','★ / ')}</td><td>${x.k}K</td><td>${fmt(x.one)}</td><td>${fmt(2*x.one)}</td></tr>`).join('');return `<h2>${tr('rules')}</h2><p class="hint">${tr('notice')} · ${tr('hint')}</p><div class="card"><h3>${tr('san')}</h3><div class="scroll"><table><thead><tr><th>${tr('stage')}</th><th>${tr('difficulty')}</th><th>${tr('kReq')}</th><th>${tr('singleTotal')}</th><th>${tr('doubleTotal')}</th><th>${tr('reward')}</th></tr></thead><tbody>${san}</tbody></table></div></div><div class="card"><h3>${tr('exp')}</h3><div class="small">${tr('reward')}: ${tr('bound')} + ${tr('unbound')} · ${tr('limited')}</div><div class="scroll"><table><thead><tr><th>${tr('stage')}</th><th>${tr('difficulty')}</th><th>${tr('kReq')}</th><th>${tr('singleTotal')}</th><th>${tr('doubleTotal')}</th></tr></thead><tbody>${exp}</tbody></table></div></div><div class="card"><h3>${tr('trans')}</h3><div class="scroll"><table><thead><tr><th>${tr('stage')}</th><th>${tr('kReq')}</th><th>${tr('singleTotal')}</th><th>${tr('doubleTotal')}</th></tr></thead><tbody>${trans}</tbody></table></div><p class="hint warn">${tr('transHint')}</p></div><div class="card">${tr('quotaHint')}<br>${tr('energyHint')}</div>`}
+function bind(s){const cycle=document.getElementById('cycle');if(cycle)cycle.onchange=e=>{st.selected=e.target.value;render()};const member=document.getElementById('member');if(member)member.onchange=e=>{st.member=e.target.checked;render()};const addChar=document.getElementById('addChar');if(addChar)addChar.onclick=()=>{let name=document.getElementById('newName').value.trim().slice(0,60)||`角色${st.characters.length+1}`,job=document.getElementById('newJob').value,k=Number(document.getElementById('newK').value);if(!Number.isSafeInteger(k)||k<0){alert(tr('power'));return}st.characters.push({id:crypto.randomUUID(),name,job,k,active:true});render()};
+for(const [selector,prop] of [['[data-cname]','name'],['[data-job]','job'],['[data-power]','k']])document.querySelectorAll(selector).forEach(el=>el.onchange=()=>{let c=char(el.dataset[prop==='name'?'cname':prop==='job'?'job':'power']);if(!c)return;let v=el.value;if(prop==='k'){v=Number(v);if(!Number.isSafeInteger(v)||v<0){alert(tr('power'));render();return}}if(prop==='name')v=v.trim().slice(0,60)||c.name;c[prop]=v;render()});
+document.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{let c=char(el.dataset.toggle);if(!c)return;if(c.active!==false&&!confirm(tr('confirmArchive')))return;c.active=c.active===false;render()});
+const cy=ensure(st.selected);const getSan=(id,stage)=>{cy.san[id]??={};cy.san[id][stage]??={done:false,diff:Object.keys(AW.san[stage])[0],tickets:0,boxes:1};return cy.san[id][stage]};
+for(let [sel,attr,prop] of [['[data-sdiff]','sdiff','diff'],['[data-sdone]','sdone','done'],['[data-sticket]','sticket','tickets'],['[data-sboxes]','sboxes','boxes']])document.querySelectorAll(sel).forEach(el=>el.onchange=()=>{if(readOnly())return;let [id,stage]=el.dataset[attr].split('|'),a=getSan(id,stage),v=prop==='done'?el.checked:prop==='diff'?el.value:Number(el.value);if(prop==='tickets'&&(!Number.isSafeInteger(v)||v<0||v>100000)){render();return}if(prop==='boxes'&&v===2)st.member=true;if(prop==='tickets'&&v>0)a.done=true;a[prop]=v;render()});
+const batch=document.getElementById('addBatch');if(batch){let kind=st.page,stage=document.getElementById('batchStage'),diff=document.getElementById('batchDiff'),ch=document.getElementById('batchChar');if(diff){const fill=()=>{let old=diff.value||lastForm[kind]?.diff,opts=AW.exp[stage.value];diff.innerHTML=Object.keys(opts).map(k=>`<option value="${k}" ${k===old?'selected':''}>${tr(k)}</option>`).join('')};stage.onchange=fill;fill()}batch.onclick=()=>{if(readOnly())return;let id=ch.value,c=char(id),value=stage.value,d=diff?.value,single=Number(document.getElementById('singleRuns').value),double=Number(document.getElementById('doubleRuns').value),order=document.getElementById('order').value;if(!sanityRuns(single,double)){alert(tr('badRuns'));return}if(double>0)st.member=true;let config=kind==='exp'?AW.exp[value]?.[d]:AW.trans[value];if(!config||!can(c,config.k)){alert(tr('powerWarning'));return}let record={id:crypto.randomUUID(),ts:new Date().toISOString(),charId:id,single,double,order};if(kind==='exp'){record.star=Number(value);record.diff=d}else record.stage=value;cy[kind].push(record);lastForm[kind]={charId:id,stage:value,diff:d,single,double,order};render()};document.getElementById('undo').onclick=()=>{if(!readOnly()){cy[kind].pop();render()}};document.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{if(!readOnly()&&confirm(tr('confirmDelete'))){let ix=cy[kind].findIndex(l=>l.id===el.dataset.del);if(ix>=0)cy[kind].splice(ix,1);render()}});document.querySelectorAll('[data-change]').forEach(el=>el.onchange=()=>{if(readOnly())return;let [id,prop]=el.dataset.change.split('|'),log=cy[kind].find(l=>l.id===id),n=Number(el.value);if(!log||!Number.isSafeInteger(n)||n<0||n>100000000){alert(tr('badRuns'));render();return}let obj={...log,[prop]:n};if(!sanityRuns(obj.single,obj.double)){alert(tr('badRuns'));render();return}log[prop]=n;render()})}}
+const lang=document.getElementById('lang');lang.onchange=e=>{st.lang=e.target.value;render()};// Built-in, offline XLSX writer. Uses ZIP stored entries, Excel inline strings.
+const XU=new TextEncoder(), XD=new TextDecoder();
+function xmlSafe(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')}
+function colName(n){let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
+function sheetXML(rows){let body=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{if(v===null||v===undefined||v==='')return '';let ref=colName(j)+(i+1);if(typeof v==='number'&&Number.isFinite(v))return '<c r="'+ref+'"><v>'+v+'</v></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xmlSafe(v)+'</t></is></c>'}).join('')+'</row>').join('');return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>'+body+'</sheetData></worksheet>'}
+let zipCrcTable=null;
+function crc32(buf){if(!zipCrcTable){zipCrcTable=Array.from({length:256},(_,i)=>{let x=i;for(let k=0;k<8;k++)x=x&1?(x>>>1)^0xedb88320:x>>>1;return x>>>0})}let c=0xffffffff;for(const b of buf)c=zipCrcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function writeZip(items){let locals=[],central=[],pos=0;const push16=(a,v)=>{a.push(v&255,(v>>>8)&255)},push32=(a,v)=>{push16(a,v);push16(a,v>>>16)};
+for(const [name,content] of items){let nameBytes=XU.encode(name),bytes=XU.encode(content),crc=crc32(bytes),hdr=[];push32(hdr,0x04034b50);push16(hdr,20);push16(hdr,0x800);push16(hdr,0);push16(hdr,0);push16(hdr,0);push32(hdr,crc);push32(hdr,bytes.length);push32(hdr,bytes.length);push16(hdr,nameBytes.length);push16(hdr,0);locals.push(new Uint8Array(hdr),nameBytes,bytes);let cent=[];push32(cent,0x02014b50);push16(cent,20);push16(cent,20);push16(cent,0x800);push16(cent,0);push16(cent,0);push16(cent,0);push32(cent,crc);push32(cent,bytes.length);push32(cent,bytes.length);push16(cent,nameBytes.length);push16(cent,0);push16(cent,0);push16(cent,0);push16(cent,0);push32(cent,0);push32(cent,pos);central.push(new Uint8Array(cent),nameBytes);pos+=hdr.length+nameBytes.length+bytes.length}
+let cSize=central.reduce((n,a)=>n+a.length,0),tail=[];push32(tail,0x06054b50);push16(tail,0);push16(tail,0);push16(tail,items.length);push16(tail,items.length);push32(tail,cSize);push32(tail,pos);push16(tail,0);return new Blob([...locals,...central,new Uint8Array(tail)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function exportWorkbook(){let sheets=[],add=(name,rows,hidden=false)=>sheets.push({name,rows,hidden});let groups=Object.keys(st.cycles||{}).sort().reverse(),summary=[['週期','非綁定基納(萬)','綁定基納(萬)','總基納(萬)','能量消耗','遠征場次','超越場次']];for(let w of groups){let x=calc(w);summary.push([w,x.u,x.b,x.total,x.energy,x.expUsed,x.transUsed])}add('每週總覽',summary);
+add('角色資料',[['角色ID','角色名稱','職業','K值','啟用'],...st.characters.map(c=>[c.id,c.name,c.job,c.k,c.active!==false?'是':'否'])]);
+let ss=[['週期','角色','聖域','難度','基本完成','額外券次數','單場寶箱數','非綁定基納(萬)','綁定基納(萬)']];let ee=[['週期','時間','角色','星級','難度','單箱場次','雙箱場次','非綁定(萬)','綁定(萬)','能量']];let tt=[['週期','時間','角色','星級階段','單箱場次','雙箱場次','非綁定(萬)','綁定(萬)','能量']];
+for(let w of groups){let cy=st.cycles[w];for(let [id,parts] of Object.entries(cy.san||{})){let nm=st.characters.find(c=>c.id===id)?.name||id;for(let [stage,a] of Object.entries(parts||{})){let cfg=AW.san[stage]?.[a.diff]||Object.values(AW.san[stage]||{})[0];if(!cfg)continue;let value=a.done?cfg.one*(1+Math.max(0,Number(a.tickets)||0))*(a.boxes===2?2:1):0;ss.push([w,nm,stage,a.diff,a.done?'是':'否',a.tickets||0,a.boxes||1,cfg.type==='u'?value:0,cfg.type==='b'?value:0])}}
+let x=calc(w);for(let [kind,target] of [['exp',ee],['trans',tt]])for(let l of x[kind+'Details']){let nm=st.characters.find(c=>c.id===l.charId)?.name||l.charId;let common=[w,l.ts,nm];if(kind==='exp')target.push([...common,l.star,l.diff,l.single,l.double,l.u,l.b,l.e]);else target.push([...common,l.stage,l.single,l.double,l.u,l.b,l.e])}}
+add('聖域紀錄',ss);add('遠征紀錄',ee);add('超越紀錄',tt);
+add('副本獎勵說明',[['說明','數值'],['收益單位','萬基納'],['遠征前63場','依副本獎勵分類，之後非綁定轉綁定'],['超越前15場','非綁定，之後轉綁定'],['遠征每箱能量',60],['超越每箱能量',80],['備份方式','此 Excel 包含隱藏的「備份資料」工作表，可匯入網站還原；請勿刪除該工作表。']]);
+let raw=JSON.stringify(st),chunks=Array.from({length:Math.ceil(raw.length/20000)},(_,i)=>raw.slice(i*20000,(i+1)*20000));add('備份資料',[['AION2_BACKUP_V2'],...chunks.map((x,i)=>[i+1,x])],true);
+let main='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xmlSafe(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"'+(s.hidden?' state="hidden"':'')+'/>').join('')+'</sheets></workbook>';
+let rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>';
+let ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+let items=[['[Content_Types].xml',ct],['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],['xl/workbook.xml',main],['xl/_rels/workbook.xml.rels',rels],...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheetXML(s.rows)])];return writeZip(items)}
+function readExportedXlsx(buf){let d=new DataView(buf),u=new Uint8Array(buf),offset=0,found=null;while(offset+30<=u.length){if(d.getUint32(offset,true)!==0x04034b50)break;let method=d.getUint16(offset+8,true),len=d.getUint32(offset+18,true),nameLen=d.getUint16(offset+26,true),extra=d.getUint16(offset+28,true),name=XD.decode(u.slice(offset+30,offset+30+nameLen)),start=offset+30+nameLen+extra;if(method!==0)throw Error('unsupported compression');if(name==='xl/worksheets/sheet7.xml')found=XD.decode(u.slice(start,start+len));offset=start+len}if(!found)throw Error('backup sheet missing');let doc=new DOMParser().parseFromString(found,'text/xml');if(doc.querySelector('parsererror'))throw Error('invalid xml');let rows=Array.from(doc.getElementsByTagName('row')).slice(1);let text=rows.map(r=>{let cs=r.getElementsByTagName('c');return cs.length>1?cs[1].textContent:''}).join('');if(!text)throw Error('empty backup');return JSON.parse(text)}
+function saveFile(blob,name){let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+document.getElementById('export').onclick=()=>{try{saveFile(exportWorkbook(),'AION2-備份-'+keyFor()+'.xlsx')}catch(e){console.error(e);alert('Excel 匯出失敗 / Excel export failed')}};
+document.getElementById('import').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{let original=file.name.toLowerCase().endsWith('.xlsx')?readExportedXlsx(await file.arrayBuffer()):JSON.parse(await file.text());let data=migrate(original);if(!Array.isArray(data.characters)||!data.cycles)throw Error('format');if(!confirm(tr('confirmImport')))return;st=data;st.selected=keyFor();st.page='overview';render()}catch(err){console.warn(err);alert(tr('importBad'))}};
+// Preserve all past weeks and select current week on load.
+st.selected=keyFor();ensure(st.selected);render();
+</script></body></html>
