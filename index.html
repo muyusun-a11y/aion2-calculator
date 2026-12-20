@@ -113,35 +113,42 @@ document.getElementById('file').onchange=async e=>{const file=e.target.files[0];
 st.selected=keyFor();ensure(st.selected);render();
 </script>
 <script>
-  (function initAion2TrackerBridge() {
+(function initAion2TrackerBridge() {
   const WS_URL = "ws://localhost:8765";
   const STORAGE_KEY = "aion2_calc_v2";
   let socket = null;
+  let lastCharName = "";
 
-  // 建立右下角狀態與奧德能量浮動條
+  // 建立右下角狀態與奧德能量浮動條（含角色 ID 顯示）
   const bar = document.createElement("div");
   bar.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:9999;background:#1e1e1e;color:#eee;border:1px solid #454545;border-radius:10px;padding:8px 14px;font-size:13px;font-family:sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.5);display:flex;align-items:center;gap:10px;";
   bar.innerHTML = `<span id="a2-ws">🔴 Python 未連線</span><span style="color:#555">|</span><span id="a2-en">⚡ 奧德能量：等待讀取...</span>`;
   document.body.appendChild(bar);
 
-  function updateBar(ok, en) {
+  function updateBar(ok, en, charName) {
+    if (charName) lastCharName = charName;
     const wsEl = document.getElementById("a2-ws");
     const enEl = document.getElementById("a2-en");
-    if (wsEl) wsEl.innerHTML = ok ? "🟢 Python 已連線" : "🔴 Python 未連線";
-    if (enEl && en) enEl.innerHTML = `⚡ 能量：<b>${en.base}</b>(+${en.bonus})/${en.max} <span style="color:#38bdf8">(總計 ${en.total})</span>`;
+    if (wsEl) {
+      if (!ok) wsEl.innerHTML = "🔴 Python 未連線";
+      else wsEl.innerHTML = lastCharName ? `🟢 <b style="color:#fbbf24">${lastCharName}</b>` : "🟢 Python 已連線";
+    }
+    if (enEl && en) {
+      enEl.innerHTML = `⚡ 能量：<b>${en.base}</b>(+${en.bonus})/${en.max} <span style="color:#38bdf8">(總計 ${en.total})</span>`;
+    }
   }
 
   function connect() {
     socket = new WebSocket(WS_URL);
-    socket.onopen = () => updateBar(true, null);
+    socket.onopen = () => updateBar(true, null, null);
     socket.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);
-        if (data.energy) updateBar(true, data.energy);
+        updateBar(true, data.energy || null, data.char || null);
         applyData(data);
       } catch (err) { console.error(err); }
     };
-    socket.onclose = () => { updateBar(false, null); setTimeout(connect, 4000); };
+    socket.onclose = () => { updateBar(false, null, null); setTimeout(connect, 4000); };
   }
 
   function applyData(data) {
@@ -150,7 +157,10 @@ st.selected=keyFor();ensure(st.selected);render();
     const st = JSON.parse(raw);
     if (!st.chars || !st.chars.length) return;
 
-    const charObj = st.chars.find(c => c.id === st.activeId) || st.chars[0];
+    // 優先匹配遊戲角色名稱（如：鮮奶啵啵茶），找不到則用當前選中角色
+    let charObj = data.char ? st.chars.find(c => c.name && c.name.trim() === data.char.trim()) : null;
+    if (!charObj) charObj = st.chars.find(c => c.id === st.activeId) || st.chars[0];
+
     const cy = charObj.cycles?.[st.activeWeek] || Object.values(charObj.cycles || {})[0];
     if (!cy) return;
 
@@ -158,10 +168,10 @@ st.selected=keyFor();ensure(st.selected);render();
 
     // 1. 聖域 (S1 ~ S4)
     if (data.type === "sanctuary" && data.completed && cy.san) {
-      const code = data.stage_code; // S1, S2, S3, S4
-      if (typeof cy.san[code] === "boolean") {
+      const code = data.stage_code;
+      if (typeof cy.san[code] === "boolean" && !cy.san[code]) {
         cy.san[code] = true; updated = true;
-      } else if (cy.san[code] && typeof cy.san[code] === "object") {
+      } else if (cy.san[code] && typeof cy.san[code] === "object" && !cy.san[code].done) {
         cy.san[code].done = true; updated = true;
       }
     }
@@ -184,6 +194,7 @@ st.selected=keyFor();ensure(st.selected);render();
     }
 
     if (updated) {
+      st.activeId = charObj.id; // 若有更新，自動切換到該角色分頁
       localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
       location.reload();
     }
