@@ -111,7 +111,9 @@ document.getElementById('import').onclick=()=>document.getElementById('file').cl
 document.getElementById('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{let original=file.name.toLowerCase().endsWith('.xlsx')?readExportedXlsx(await file.arrayBuffer()):JSON.parse(await file.text());let data=migrate(original);if(!Array.isArray(data.characters)||!data.cycles)throw Error('format');if(!confirm(tr('confirmImport')))return;st=data;st.selected=keyFor();st.page='overview';render()}catch(err){console.warn(err);alert(tr('importBad'))}};
 // Preserve all past weeks and select current week on load.
 st.selected=keyFor();ensure(st.selected);render();
-</script></script>(function initAion2TrackerBridge() {
+</script>
+<script>
+  (function initAion2TrackerBridge() {
   const WS_URL = "ws://localhost:8765";
   const STORAGE_KEY = "aion2_calc_v2";
   let socket = null;
@@ -189,4 +191,6 @@ st.selected=keyFor();ensure(st.selected);render();
 
   connect();
 })();
-</script></body></html>
+</script>
+</body>
+</html>
