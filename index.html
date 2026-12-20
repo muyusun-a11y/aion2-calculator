@@ -111,7 +111,72 @@ document.getElementById('import').onclick=()=>document.getElementById('file').cl
 document.getElementById('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{let original=file.name.toLowerCase().endsWith('.xlsx')?readExportedXlsx(await file.arrayBuffer()):JSON.parse(await file.text());let data=migrate(original);if(!Array.isArray(data.characters)||!data.cycles)throw Error('format');if(!confirm(tr('confirmImport')))return;st=data;st.selected=keyFor();st.page='overview';render()}catch(err){console.warn(err);alert(tr('importBad'))}};
 // Preserve all past weeks and select current week on load.
 st.selected=keyFor();ensure(st.selected);render();
-  window.Aion2Bridge
+  window.Aion2Bridge = {
+  applyEvent(data) {
+    if (!data || typeof data !== 'object') return false;
+    if (readOnly()) return false;
+    const week = keyFor();
+    const cy = ensure(week);
+    let target = data.char
+      ? st.characters.find(c => c.active !== false && c.name.trim() === data.char.trim())
+      : null;
+    if (!target) target = activeChars()[0];
+    if (!target) return false;
+    let updated = false;
+    if (data.type === 'sanctuary' && data.completed && AW.san[data.stage_code]) {
+      const code = data.stage_code;
+      cy.san[target.id] ??= {};
+      const stageCfg = AW.san[code];
+      const diff = stageCfg[data.difficulty] ? data.difficulty : Object.keys(stageCfg)[0];
+      cy.san[target.id][code] ??= { done: false, diff, tickets: 0, boxes: 1 };
+      if (!cy.san[target.id][code].done) {
+        cy.san[target.id][code].done = true;
+        cy.san[target.id][code].diff = diff;
+        updated = true;
+      }
+    }
+    if (data.type === 'expedition' && Number(data.delta) > 0) {
+      const star = Number(data.star);
+      const diff = data.difficulty === 'hard' ? 'hard' : 'normal';
+      const cfg = AW.exp[star]?.[diff];
+      if (cfg && can(target, cfg.k)) {
+        cy.exp.push({
+          id: crypto.randomUUID(),
+          ts: new Date().toISOString(),
+          charId: target.id,
+          star,
+          diff,
+          single: Number(data.delta),
+          double: 0,
+          order: 'single'
+        });
+        updated = true;
+      }
+    }
+    if (data.type === 'transcendence' && Number(data.boss_delta) > 0) {
+      const sNum = Math.min(3, Math.max(1, Number(data.stage) || 1));
+      const stageKey = `${data.star}-${sNum}`;
+      const cfg = AW.trans[stageKey];
+      if (cfg && can(target, cfg.k)) {
+        cy.trans.push({
+          id: crypto.randomUUID(),
+          ts: new Date().toISOString(),
+          charId: target.id,
+          stage: stageKey,
+          single: Number(data.boss_delta),
+          double: 0,
+          order: 'single'
+        });
+        updated = true;
+      }
+    }
+    if (updated) {
+      st.selected = week;
+      render();
+    }
+    return updated;
+  }
+};
 </script>
 <script>
 (function initAion2TrackerBridge() {
